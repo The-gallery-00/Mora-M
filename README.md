@@ -1,185 +1,151 @@
-# MORA Mobile
+# MORA
 
-기존 MORA 웹 서비스(명함·포스터·영수증·티켓 OCR 보관함)를 **Android 네이티브 앱**으로 이식하는 프로젝트. 종이를 카메라로 찍으면 즉시 OCR·분류·구조화되어 저장되고, 자연어로 다시 찾을 수 있다.
+> 명함·포스터·티켓을 카메라로 찍으면 필요한 정보를 뽑아 저장하고, 검색과 일정으로 이어 주는 서비스
 
-**현재 상태: 요구사항 정의 완료 · Phase 0 실행 완료 (2026-07-27) · 잔여 확인 3건.**
+6인 팀 프로젝트 · 2026.02 – · **2026 MIDAS CDP 경진대회 우수상**
 
-Expo 앱 소스가 존재하고 `preview` APK가 EAS에 빌드 제출되었다. 남은 것은 **실기기 설치 확인**과 **진단 화면에서 두 서버 응답 확인** 두 건이며(폰 + 서버 기동 + 같은 Wi-Fi가 동시에 필요), Pretendard 폰트 번들은 Phase 1로 이관되었다. 상세는 [wiki/delivery/Phases.md](wiki/delivery/Phases.md) Phase 0 "실행 결과".
+**현재 상태**: Android 앱 Google Play 비공개 테스트 중 (공개 출시 전)
 
----
+이 저장소는 MORA의 **대표 저장소**입니다. 웹 서비스로 시작한 MORA를 Android 앱으로 확장하면서, 앱과 앱 전용 서버를 이곳에서 함께 개발하고 배포합니다.
+웹 버전은 [MORA (웹)](https://github.com/The-gallery-00/Mora/tree/dev) 저장소에 있습니다.
 
-## 1. 왜 만드는가
-
-원본 MORA 웹앱은 대시보드 루트에 `minWidth: 1200`이 걸린 **데스크톱 전용**이고, 업로드 입력에 `capture` 속성이 없어 **폰 카메라 경로가 아예 없다.** 즉 사용자가 종이를 손에 든 바로 그 순간에는 쓸 수 없다. 모바일 앱은 그 격차를 메우는 것이 존재 이유다.
-
-부수적으로, 백엔드에 이미 있는데 웹이 안 쓰는 기능(영수증 실 API, 알림 7종, 대시보드 조립 API, 최근 검색어, 무한 스크롤)을 앱이 **먼저 구현**한다. 서버 수정 없이 가능하다.
-
----
-
-## 2. 산출물 디렉토리 구조
-
-```
-MORA_mobile/
-├─ README.md                    ← 이 파일. 프로젝트 진입점
-├─ app/                         ← expo-router 라우트 (Phase 0: 루트 레이아웃 + SCR-01 + SCR-31)
-├─ src/                         ← 앱 코드 (구조 정본: wiki/tech/Directory Structure.md)
-├─ assets/                      ← 아이콘·스플래시·폰트
-├─ scripts/                     ← gen-theme-css.ts 등
-├─ app.config.js                ← Expo 동적 설정 (★ .ts 가 아니다 — RSK-34)
-├─ eas.json                     ← development / preview / production 3프로파일
-├─ .easignore                   ← EAS 업로드 제외 (wiki/·/android 필수)
-├─ babel.config.js              ← babel-preset-expo + nativewind/babel
-├─ metro.config.js · tailwind.config.js · tsconfig.json · nativewind-env.d.ts
-└─ wiki/                        ← 설계 산출물 29개 문서 (Obsidian 위키링크)
-   ├─ Home.md                   ← ★ 위키 진입점. 여기부터 읽는다
-   ├─ product/                  무엇을 왜 만드는가
-   │  ├─ PRD.md                 문제·페르소나·KPI
-   │  ├─ Requirements.md        FR-001~130 / NFR-001~029  ← FR·NFR 정본
-   │  ├─ User Stories.md        US-01~40 (에픽 8개)
-   │  └─ Scope.md               In / Out / Deferred
-   ├─ design/                   무엇을 그리는가
-   │  ├─ Screen Specs.md        SCR-01~31 전 화면 정의서  ← 화면 정본
-   │  ├─ Component Library.md   CMP-01~52 컴포넌트 인벤토리
-   │  ├─ Design Tokens.md       색(라이트·다크 2벌)·타이포·간격·elevation 정본
-   │  ├─ Navigation Map.md      라우트 트리(경로 정본)·탭·딥링크 DL-01~10
-   │  └─ Mobile UX Guide.md     웹→네이티브 변환 규범 UX-##
-   ├─ tech/                     어떻게 만드는가
-   │  ├─ Architecture.md        시스템 경계·레이어·데이터 흐름
-   │  ├─ Tech Stack.md          PKG-## 패키지 전수·버전 규칙
-   │  ├─ Directory Structure.md 앱 폴더 트리·네이밍·별칭
-   │  ├─ API Contract.md        API-01~67 전수 계약      ← API 정본
-   │  ├─ Data Model.md          엔티티↔TS타입↔OCR 필드 키
-   │  ├─ Auth.md                로그인·OAuth 딥링크·세션
-   │  ├─ Camera and Scan.md     촬영→압축→OCR→저장 파이프라인
-   │  ├─ Offline and State.md   상태 4계층·캐시·낙관적 업데이트
-   │  ├─ Networking.md          LAN 연결·프로파일·타임아웃·재시도
-   │  └─ Conventions.md         CV-## 코딩 규약
-   ├─ delivery/                 언제 어떻게 내는가
-   │  ├─ Phases.md              Phase 0~8 실행 대본      ← 페이즈 정본
-   │  ├─ QA Checklist.md        테스트 시나리오·기기 매트릭스
-   │  ├─ APK Build.md           EAS·keystore·서명·배포
-   │  └─ Risks.md               RSK-## 리스크 등록부
-   └─ adr/                      왜 그렇게 정했나 (전부 Accepted)
-      ├─ ADR-001 Framework.md
-      ├─ ADR-002 Backend Connectivity.md
-      ├─ ADR-003 Navigation.md
-      ├─ ADR-004 Styling.md
-      └─ ADR-005 State and Data.md
-```
-
-Phase 0이 시작되면 여기에 Expo 앱 소스(`app/`, `src/`, `assets/`, `app.config.ts`, `eas.json`)가 추가된다. 앱 내부 폴더 구조는 [wiki/tech/Directory Structure.md](wiki/tech/Directory%20Structure.md)에 확정되어 있다.
+<p align="center">
+  <img src="docs/images/scan.png" width="200" alt="사진 인식 결과 확인 화면" />
+  <img src="docs/images/home.png" width="200" alt="홈 화면" />
+  <img src="docs/images/storage.png" width="200" alt="보관함 화면" />
+  <img src="docs/images/search.png" width="200" alt="검색 화면" />
+</p>
 
 ---
 
-## 3. 위키 진입점
+## 1. 해결하려는 문제
 
-**[`wiki/Home.md`](wiki/Home.md) 부터 읽는다.** 읽는 순서 가이드, 문서 색인, 관계도, ID 체계가 전부 거기 있다.
+명함, 공모전 포스터, 기차·공연 티켓은 사진으로 남겨 두어도 사진첩과 여러 앱에 흩어집니다.
+다시 찾거나 연락처·일정으로 옮기려면 결국 사진을 다시 읽고 직접 입력해야 합니다.
 
-Obsidian으로 `wiki/` 폴더를 vault로 열면 위키링크와 그래프 뷰가 동작한다. 링크는 폴더 경로 없이 파일명으로만 쓴다(`[[Screen Specs]]`).
-
-급할 때의 최소 경로: `Requirements` §0 → `Screen Specs` §0 → `API Contract` §2 → `Phases` Phase 0.
+MORA는 **찍는 순간** 필요한 정보를 뽑아 저장하고, 나중에 **기억나는 말로 찾고**, 날짜가 있는 문서는 **일정으로** 이어 줍니다.
 
 ---
 
-## 4. 확정 스택 · 의사결정 요약
+## 2. 프로젝트 흐름
 
-| 축 | 확정값 | 근거 |
+| 시기 | 내용 |
+|---|---|
+| 2026.02 | 팀 구성과 주제 결정 |
+| 2026.03 – 06 | 웹 MORA 개발. 5월부터 `dev` 브랜치 기준으로 배포해 두고 개발하며 확인 |
+| 2026.06 | OCR 서버를 Google Cloud Run으로 이전, 장애(502·503) 대응 |
+| 2026.07 | Android 확장 결정. 이 저장소를 만들고 웹 서버에서 앱에 필요한 코드만 옮겨 분리 |
+| 2026.08 | 소셜 로그인 3종, 홈·보관함·검색·알림, Google Play 내부 테스트 |
+| 2026.09 | 2026 MIDAS CDP 경진대회 우수상 |
+| 2026.11 – | 출시 전 보안·권한 정리, Google Play 비공개 테스트 |
+
+---
+
+## 3. 주요 기능
+
+| 기능 | 설명 |
+|---|---|
+| 스캔 | 카메라 촬영·갤러리 업로드 → OCR → 확인·수정 후 저장 (명함·포스터·티켓) |
+| 보관함 | 문서별 목록·상세·수정·삭제, 명함 그룹 |
+| 홈 | 주간 캘린더, 오늘 일정, 다가오는 일정, 진행 중 일정과 D-day |
+| 검색 | 하이브리드 검색, 최근 검색어 |
+| 알림 | 일정·마감 알림, 알림 설정 |
+| 계정 | 이메일·Google·Kakao·Naver 로그인(로그인 후 앱으로 복귀), 닉네임·비밀번호 변경, 데이터 삭제 |
+| 위젯 | Android 홈 화면 위젯 2종 (다가오는 일정, 달력) — [WIDGETS.md](WIDGETS.md) |
+
+---
+
+## 4. 주요 결정과 이유
+
+기능을 만들기 전에 규칙과 범위를 먼저 정하고, 회의록에 남긴 뒤 구현했습니다.
+
+| 결정 | 내용 | 이유 |
 |---|---|---|
-| 프레임워크 | **Expo(React Native) 관리형 + TypeScript strict**, Expo SDK 54+, New Architecture ON | ADR-001 |
-| 산출물 | 개발·내부 테스트 **release APK**(사이드로드) / 스토어 제출 **AAB** | ADR-001 |
-| 백엔드 | 기존 Spring `:8080` · Python OCR `:8000` **무수정**. LLM `:8001`은 Spring `/api/chat` 경유만 | ADR-002 |
-| 서버 연결 | 개발 PC **LAN IP 평문 HTTP 직결** + 앱 내 런타임 주소 오버라이드. 클라우드/HTTPS는 v1 이후 | ADR-002 |
-| 라우팅 | **expo-router** — 탭 4개(홈·보관함·검색·설정) + 중앙 스캔 액션 = 5슬롯. 스캔은 fullScreenModal 플로우 | ADR-003 |
-| 스타일 | **NativeWind v4** + `theme/tokens.ts` 단일 출처 + CSS 변수 2벌(`:root`/`.dark:root`). 브랜드 `#15293D`, 액션 `#0077B6`. 화면 코드 HEX 리터럴 금지, `dark:` 색 분기 금지 | ADR-004 |
-| 테마 | **라이트/다크 두 테마를 v1에 출시.** `시스템 따름`(기본값)/`라이트`/`다크` 3택, 설정(SCR-25)에서 변경, MMKV `theme.mode`에 영속 | ADR-004 §4 |
-| 상태 | **TanStack Query v5**(서버) + **zustand**(전역) + react-hook-form·zod(폼) + MMKV(영속) | ADR-005 |
-| 인증 | JWT 24h 고정(리프레시 토큰 없음) · `expo-secure-store` · OAuth는 `openAuthSessionAsync` + `mora://` 딥링크 | Auth |
-| 대상 | **Android 출시**(iOS 는 출시 안 하되 코드 호환 유지) · 최소 API 26(8.0) · 타깃 API 35 · 세로 고정 · 320~480dp · 한국어 단일 | Scope |
-| 배포 | **Google Play Store 확정**(2026-07-28). **백엔드 클라우드 HTTPS 배포가 선행 필수** | ADR-002 §0 |
-
-**범위 규모**: 화면 31(제품 30 + 개발 전용 1) · FR 130(P0 81 / P1 42 / P2 7) · NFR 29 · US 40 · 컴포넌트 52 · 호출 API 67개 중 57개.
-
-**2026-07-27 범위 변경**: 다크모드가 Deferred D-17 → **v1 In scope**로 승격됐다. 종전 "v1 라이트 고정"은 폐기(경위는 [ADR-004 Styling](wiki/adr/ADR-004%20Styling.md) 개정 이력). 영향 — FR +8 · NFR +1 · US +2 · CMP +2 · 총 UoW 136 → 146.
-
-**명시적 제외**: iOS 빌드·검증·등록(코드 호환은 유지), **홈 화면 위젯**(1차 앱 사용 후 판단), **기기 캘린더 쓰기**, 푸시 알림(FCM), 오프라인 쓰기, 실시간 동기화, 프로필 사진 업로드, 영수증 품목 입력, 가계부 수입/지출 원장. 사유는 전부 [Scope](wiki/product/Scope.md) §2에 서버 근거와 함께 기록되어 있다.
+| 웹 → Android 확장 | 과목 범위 밖이었지만 여름방학에 앱으로 확장. 1차 목표는 카메라로 찍어 바로 올리기와 앱을 다시 열어도 로그인 유지 | 명함은 받은 자리에서, 티켓은 산 순간에 찍어야 하는데 데스크톱 기준 웹으로는 그 순간을 잡기 어려웠음 |
+| 앱 전용 서버 분리 | 웹 서버에서 필요한 코드만 옮겨 따로 배포 | 앱을 고치다 운영 중인 웹을 깨뜨리지 않기 위해 |
+| OCR 서버만 Cloud Run으로 | 나머지 서비스는 두고 OCR만 분리 | 모델을 올린 OCR이 유료 4GB 환경에서도 502와 지연을 반복해, 비용을 비교한 뒤 OCR만 옮김 |
+| 홈 화면 우선순위 | 오늘 일정과 다가오는 일정을 먼저, 이번 주는 한 줄 주간 캘린더로 | 앱을 열었을 때 가장 먼저 알고 싶은 것은 "오늘 무엇이 있는지"와 "곧 다가오는 일정" |
+| 일정 분류 규칙 | 시작 전은 '다가오는 일정', 시작 후 종료 전은 '진행 중', 종료일까지 D-day | 문서마다 중요한 날짜가 다름 (공연·공모전은 시작일, 서류 제출·신청은 마감일). 같은 일정이 여러 영역에 겹쳐 보이던 문제도 정리 |
+| 명함 그룹 | 그룹은 사용자가 만들고, 명함은 한 그룹에만, 그룹을 지워도 명함은 미분류로 남김 | 사람마다 필요한 분류가 다르고, 그룹만 정리하려다 연락처를 잃지 않게 |
+| 데이터 전체 삭제 | 서비스 데이터만 지우고 사용자가 연동한 외부 캘린더 일정은 남김 | 외부 캘린더에 이미 들어간 일정까지 지우지 않도록 |
 
 ---
 
-## 5. Phase 0~8 로드맵
+## 5. 시스템 구조
 
-| Phase | 이름 | 핵심 산출물 | 완료 판정(DoD 요약) | 의존 | UoW |
-|---|---|---|---|---|---|
-| **0** | 기반 셋업 & APK 파이프라인 관통 | Expo 프로젝트, expo-router, NativeWind, env, EAS 3 프로필 | 빈 껍데기 APK가 실기기에 설치되고 LAN IP의 두 서버에 도달 | — | 8 |
-| **1** | 디자인 시스템 & 공통 컴포넌트 | Pretendard, **테마 시스템(라이트+다크 토큰 2벌 · `useTheme()` · `themeStore`)**, 공통 컴포넌트 21종, 아이콘 세트 | 갤러리 화면에서 21종이 **라이트/다크 양쪽**으로 렌더되고 HEX 리터럴 0건, 재실행 시 선택 테마가 첫 프레임부터 복원 | 0 | **18** |
-| **2** | 인증 | 온보딩, 로그인, 회원가입, OAuth 3종, SecureStore 세션 | 앱 재실행 후 자동 로그인, 401/400 시 로그인 화면 복귀 | 1 | 16 |
-| **3** | 스캔 파이프라인 | 카메라/갤러리, 크롭·압축, 업로드 진행률, 분류→필드편집→저장 | 촬영 1장이 DB 레코드 1건 + 서버 이미지 **1장**으로 귀결 | 2 | 20 |
-| **4** | 보관함 | 문서 4종 목록·상세·수정·삭제, 명함 그룹, 무한 스크롤 | 4종 전부 목록→상세→수정→삭제가 실서버로 왕복 | 3 | 24 |
-| **5** | 검색 & 챗봇 | 검색, 최근 검색어, 타입 필터, 챗봇 전체화면, 출처 카드 | 4종 검색 결과가 나오고 챗봇이 출처 카드와 함께 답한다 | 4 | 14 |
-| **6** | 대시보드 & 설정 | 홈(마감/일정/통계), 알림 목록·읽음, 프로필/계정, 캘린더 연동, **설정 테마 3택 UI** | 홈이 `GET /api/dashboard` 1콜로 그려지고 설정 액션이 서버에 반영되며 테마 3택이 실제로 동작 | 2, 4 | 18 |
-| **7** | 상용 품질 마감 | 모션/제스처/햅틱, a11y, 에러·오프라인, 가상화, 아이콘/스플래시(라이트+다크), **전 화면 라이트/다크 검수** | QA Checklist 비정상 경로 전 항목 통과 + 성능 예산 충족 + **31화면 × 2테마 순회 완료** | 5, 6 | **20** |
-| **8** | 릴리스 | keystore, release APK, R8, 서명 검증, 배포 문서 | 서명된 release APK가 실기기 3대에 설치·구동 | 7 | 8 |
+```
+Android 앱 (Expo · React Native)
+   │  HTTPS
+   ▼
+Spring Boot API 서버 ──────── Google Cloud Run ── Cloud SQL (PostgreSQL + pgvector)
+   │
+   └──▶ OCR 서버 (FastAPI + PaddleOCR) ── Google Cloud Run
+문서 이미지 ────────────────── Google Cloud Storage
+```
 
-합계 **146 UoW ≈ 73 person-day**. 1인 풀타임 약 15주, 2인 병렬 약 9주. 종전 136 UoW / 68 person-day에서 다크모드 v1 편입분 +10(Phase 1 +6, Phase 7 +4)이 반영된 값이다. 페이즈 이름은 [Phases](wiki/delivery/Phases.md)가 정본이며 다른 문서는 이 이름을 글자 그대로 참조한다.
-
-각 페이즈는 **사용자가 직접 확인하는 종료 게이트 3개**를 통과해야 다음으로 넘어간다.
+- 서버 코드는 `server/`에 있고, `server/cloudrun/` 스크립트로 배포합니다. 비밀값은 Secret Manager로 관리합니다.
+- DB 스키마는 Flyway 마이그레이션으로 관리합니다.
 
 ---
 
-## 6. 지금 다음에 할 일 — Phase 0 시작
+## 6. 기술 스택
 
-### 선행 조건 체크
+| 영역 | 기술 |
+|---|---|
+| 앱 | Expo SDK 57, React Native 0.86, TypeScript, expo-router, NativeWind, TanStack Query, zustand, expo-secure-store |
+| API 서버 | Java 21, Spring Boot 3.5, Spring Security, JWT, Flyway |
+| OCR | Python, FastAPI, PaddleOCR |
+| 인프라 | Google Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, EAS Build |
 
-- [ ] Node 20 LTS + npm + Git 설치
-- [ ] Expo 계정 생성 후 `npx eas login` 성공
-- [ ] 개발 PC에서 Spring(`:8080`) · Python OCR(`:8000`) 기동 중
-- [ ] **개발 PC 방화벽에서 8080 / 8000 인바운드 허용** (첫 연결 실패의 최빈 원인)
-- [ ] 실기기와 개발 PC가 **같은 Wi-Fi**, AP 격리(client isolation) 꺼짐
-- [ ] 개발 PC의 LAN IP 확인 (`ipconfig` → `192.168.x.x`)
+---
 
-### 착수 명령
+## 7. 폴더 구조
+
+| 경로 | 내용 |
+|---|---|
+| `app/` | expo-router 화면 (탭, 스캔, 문서, 설정, 인증) |
+| `src/` | 기능별 코드(`features/`), 공통 컴포넌트, API 서비스, 상태, 테마 |
+| `widgets/`, `plugins/` | Android 홈 화면 위젯과 주입 플러그인 |
+| `server/` | Spring API(`spring/`), OCR 서버(`ocr/`), Cloud Run 배포 스크립트(`cloudrun/`) |
+| `wiki/` | 기획·설계 문서 (요구사항, 화면 정의, API 계약, ADR) |
+
+---
+
+## 8. 실행
 
 ```bash
-# 1) 프로젝트 생성 (이 저장소 루트에서)
-npx create-expo-app@latest . --template default
+# 서버 (PostgreSQL · OCR · Spring)
+cd server
+docker compose up --build
 
-# 2) 필수 패키지 — 반드시 expo install 로 (Tech Stack VR-1)
-npx expo install expo-router expo-secure-store expo-font expo-splash-screen \
-  expo-camera expo-image-picker expo-image-manipulator expo-image \
-  expo-haptics expo-linking expo-web-browser expo-application expo-constants \
-  react-native-safe-area-context react-native-screens react-native-reanimated \
-  react-native-gesture-handler expo-build-properties
-npx expo install nativewind tailwindcss@3 --
-npm i @tanstack/react-query zustand react-hook-form zod
+# 앱 (개발 빌드)
+npm install
+npm run start
 
-# 3) 환경변수 — 두 값을 반드시 분리한다 (합치면 이미지가 전부 깨진다)
-cat > .env <<'EOF'
-EXPO_PUBLIC_API_URL=http://192.168.0.10:8080
-EXPO_PUBLIC_OCR_URL=http://192.168.0.10:8000
-EOF
-
-# 4) 상태 점검
-npx expo-doctor
-
-# 5) 첫 APK 관통
-npx eas build -p android --profile preview
+# Android 빌드
+npm run build:preview     # 테스트용
+npm run build:prod        # 스토어 제출용
 ```
 
-세부 절차·`eas.json` 프로필 3종·cleartext 설정은 [APK Build](wiki/delivery/APK%20Build.md), 착수 범위와 DoD 전문은 [Phases](wiki/delivery/Phases.md) Phase 0을 그대로 따른다.
-
-### Phase 0 종료 게이트
-
-1. 폰에 APK가 설치되고 크래시 없이 첫 화면이 뜬다.
-2. 앱 내 진단 화면에서 `GET {OCR}/`가 `{"service":"MORA OCR Service","version":"3.0"}`를 출력한다.
-3. EAS 빌드 링크를 팀에 공유했다.
+서버 설정과 보안 관련 내용은 [server/README.md](server/README.md), [SECURITY.md](server/SECURITY.md), [RELEASE_SECURITY.md](server/RELEASE_SECURITY.md)를 참고해 주세요.
 
 ---
 
-## 7. 주의 (착수 전 반드시 인지)
+## 9. 문서
 
-| 항목 | 내용 |
-|---|---|
-| 평문 HTTP | 이 빌드는 **개발·데모 전용**이다. 같은 Wi-Fi에서 JWT·문서 내용이 도청 가능하다. 스토어 배포 금지 |
-| 서버 보안 부채 | 구글 캘린더 4개 엔드포인트와 OCR `/api/commit`에 **인증 검사가 없다.** 앱에서 고칠 수 없으므로 [Risks](wiki/delivery/Risks.md)에 등재만 되어 있다 |
-| 이미지 2회 전송 | `POST /api/scan`(인식) + `POST /api/commit`(저장) 구조상 같은 이미지가 두 번 올라간다. 백엔드 무수정 제약상 회피 불가 |
-| OAuth | 소셜 로그인은 백엔드 `app.frontend-url`을 `mora://oauth`로 지정한 **모바일 개발 프로파일**을 전제한다. 그 프로파일이 켜진 동안 웹 프론트의 소셜 로그인은 동작하지 않는다 |
-| 원본 웹의 버그 | 영수증 화면 목업, 알림 죽은 코드, 하드코딩 개인정보 등은 **이식하지 않는다**. 목록은 [Requirements](wiki/product/Requirements.md) §3-5 |
+- [wiki/Home.md](wiki/Home.md): 2026년 7월 앱 설계 단계에서 작성한 요구사항·화면·API 설계 문서입니다. 이후 구현 과정에서 달라진 부분이 있습니다.
+- [WIDGETS.md](WIDGETS.md): Android 위젯 구조
+- [MOCK.md](MOCK.md): 서버 없이 앱을 실행하는 목 모드
+
+---
+
+## 10. 팀
+
+| GitHub | 역할 | 주요 담당 |
+|---|---|---|
+| [@The-gallery-00](https://github.com/The-gallery-00) (최범수) | 팀장 · PM · 기획 · 백엔드 · 배포 | 프로젝트 운영, 기능 결정과 구체화, 웹 → 앱 확장 제안, 서버 분리와 클라우드 배포, 인증·소셜 로그인, 빌드와 Play 테스트 운영 |
+| [@lavermeanyou](https://github.com/lavermeanyou) (김민우)| 기획 · OCR | OCR 파이프라인과 문서 분류·파서, 웹 화면의 앱 이식, Android 위젯 |
+| [@Seeun126](https://github.com/Seeun126) (김세은) | 백엔드 | 문서 CRUD·하이브리드 검색, 데이터 삭제, 계정 설정 |
+| [@ose0919](https://github.com/ose0919) (오세은) | 백엔드 | 백엔드 보안 강화, 대시보드·알림·검색 기록 API |
+| [@cjftns](https://github.com/cjftns) (박철순) | 프론트엔드 | 홈·캘린더·검색 화면 |
+| [@powdang](https://github.com/powdang) (이초은) | 디자인 · 프론트엔드 | 보관함·회원가입·설정 화면 |
